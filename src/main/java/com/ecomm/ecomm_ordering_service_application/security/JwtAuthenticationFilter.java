@@ -26,18 +26,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             @NonNull FilterChain filterChain
     ) throws ServletException, IOException {
 
+        String authHeader = request.getHeader("Authorization");
+
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            filterChain.doFilter(request, response);
+            return;
+        }
+
+        String token = authHeader.substring(7);
+
         try {
-            String authHeader = request.getHeader("Authorization");
-
-            if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-                filterChain.doFilter(request, response);
-                return;
-            }
-
-            String token = authHeader.substring(7);
-
-            System.out.println("TOKEN=[" + token + "]");
-
             jwtService.validateAccessToken(token);
 
             Long userId = jwtService.extractUserId(token);
@@ -62,13 +60,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
-
-            filterChain.doFilter(request, response);
-
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
             throw new ServletException("Invalid or expired JWT", e);
         }
 
+        filterChain.doFilter(request, response);
     }
 }

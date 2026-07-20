@@ -5,5 +5,5 @@ import com.ecomm.ecomm_ordering_service_application.dto.response.CreateOrderResp
 
 public interface OrderService {
 
-    CreateOrderResponse createOrder(Long userId, CreateOrderRequest createOrderRequest);
+    CreateOrderResponse createOrder(Long userId, String email, CreateOrderRequest createOrderRequest);
 }

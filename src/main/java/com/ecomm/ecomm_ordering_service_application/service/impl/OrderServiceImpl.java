@@ -1,8 +1,10 @@
 package com.ecomm.ecomm_ordering_service_application.service.impl;
 
 import com.ecomm.ecomm_ordering_service_application.client.CartClient;
+import com.ecomm.ecomm_ordering_service_application.client.PaymentClient;
 import com.ecomm.ecomm_ordering_service_application.client.ProfileClient;
 import com.ecomm.ecomm_ordering_service_application.dto.request.CreateOrderRequest;
+import com.ecomm.ecomm_ordering_service_application.dto.request.PaymentInitiateRequest;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CartResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CreateOrderResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.ShippingAddressResponse;
@@ -14,6 +16,7 @@ import com.ecomm.ecomm_ordering_service_application.model.Status;
 import com.ecomm.ecomm_ordering_service_application.respository.OrderRepo;
 import com.ecomm.ecomm_ordering_service_application.service.OrderService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,15 +25,17 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
 
     private final ProfileClient profileClient;
     private final CartClient cartClient;
+    private final PaymentClient paymentClient;
     private final OrderRepo orderRepo;
 
-    public CreateOrderResponse createOrder(Long userId, CreateOrderRequest createOrderRequest) {
+    public CreateOrderResponse createOrder(Long userId, String email, CreateOrderRequest createOrderRequest) {
 
         ShippingAddressResponse shippingAddress =
                 profileClient.getAddress(createOrderRequest.getShippingAddressId());
@@ -92,9 +97,24 @@ public class OrderServiceImpl implements OrderService {
 
         Order savedOrder = orderRepo.save(order);
 
+        String paymentUrl = null;
+        try {
+            PaymentInitiateRequest paymentRequest = new PaymentInitiateRequest(
+                    savedOrder.getGrandTotal().longValue(),
+                    shippingAddress.getFirstName() + " " + shippingAddress.getLastName(),
+                    email,
+                    shippingAddress.getPhoneNumber(),
+                    String.valueOf(savedOrder.getId())
+            );
+            paymentUrl = paymentClient.initiatePayment(paymentRequest);
+        } catch (Exception e) {
+            log.warn("Payment initiation failed for order {}", savedOrder.getOrderNumber(), e);
+        }
+
         CreateOrderResponse response = new CreateOrderResponse();
         response.setOrderId(savedOrder.getId());
         response.setOrderNumber(savedOrder.getOrderNumber());
+        response.setPaymentUrl(paymentUrl);
 
         return response;
     }

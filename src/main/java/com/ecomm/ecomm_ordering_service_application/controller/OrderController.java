@@ -25,7 +25,7 @@ public class OrderController {
             @RequestBody CreateOrderRequest createOrderRequest) {
 
         return ResponseEntity.ok(
-                orderService.createOrder(user.getUserId(), createOrderRequest)
+                orderService.createOrder(user.getUserId(), user.getEmail(), createOrderRequest)
         );
     }
 
