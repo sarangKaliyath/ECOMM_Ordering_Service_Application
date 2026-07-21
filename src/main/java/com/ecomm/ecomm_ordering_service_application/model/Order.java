@@ -56,7 +56,10 @@ public class Order extends BaseModel{
     private String currency;
 
     @Column(name="payment_id")
-    private Long paymentId;
+    private String paymentId;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus paymentStatus;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> orderItems;

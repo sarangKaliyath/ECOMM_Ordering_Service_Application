@@ -5,6 +5,7 @@ import com.ecomm.ecomm_ordering_service_application.client.PaymentClient;
 import com.ecomm.ecomm_ordering_service_application.client.ProfileClient;
 import com.ecomm.ecomm_ordering_service_application.dto.request.CreateOrderRequest;
 import com.ecomm.ecomm_ordering_service_application.dto.request.PaymentInitiateRequest;
+import com.ecomm.ecomm_ordering_service_application.dto.request.PaymentStatusUpdateRequest;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CartResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CreateOrderResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.ShippingAddressResponse;
@@ -12,6 +13,7 @@ import com.ecomm.ecomm_ordering_service_application.model.Order;
 import com.ecomm.ecomm_ordering_service_application.model.OrderAddress;
 import com.ecomm.ecomm_ordering_service_application.model.OrderItem;
 import com.ecomm.ecomm_ordering_service_application.model.OrderStatus;
+import com.ecomm.ecomm_ordering_service_application.model.PaymentStatus;
 import com.ecomm.ecomm_ordering_service_application.model.Status;
 import com.ecomm.ecomm_ordering_service_application.respository.OrderRepo;
 import com.ecomm.ecomm_ordering_service_application.service.OrderService;
@@ -63,6 +65,7 @@ public class OrderServiceImpl implements OrderService {
         order.setUserId(String.valueOf(userId));
         order.setShippingOrderAddress(orderAddress);
         order.setOrderStatus(OrderStatus.PENDING);
+        order.setPaymentStatus(PaymentStatus.PENDING);
 
         List<OrderItem> orderItems = cart.getCartItems().stream()
                 .map(cartItem -> {
@@ -104,7 +107,7 @@ public class OrderServiceImpl implements OrderService {
                     shippingAddress.getFirstName() + " " + shippingAddress.getLastName(),
                     email,
                     shippingAddress.getPhoneNumber(),
-                    String.valueOf(savedOrder.getId())
+                    savedOrder.getOrderNumber()
             );
             paymentUrl = paymentClient.initiatePayment(paymentRequest);
         } catch (Exception e) {
@@ -117,6 +120,22 @@ public class OrderServiceImpl implements OrderService {
         response.setPaymentUrl(paymentUrl);
 
         return response;
+    }
+
+    public void updatePaymentStatus(String orderNumber, String paymentId, String status) {
+        Order order = orderRepo.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+
+        order.setPaymentId(paymentId);
+
+        if ("PAID".equalsIgnoreCase(status)) {
+            order.setPaymentStatus(PaymentStatus.PAID);
+            order.setOrderStatus(OrderStatus.CONFIRMED);
+        } else {
+            order.setPaymentStatus(PaymentStatus.FAILED);
+        }
+
+        orderRepo.save(order);
     }
 
     private String generateOrderNumber() {

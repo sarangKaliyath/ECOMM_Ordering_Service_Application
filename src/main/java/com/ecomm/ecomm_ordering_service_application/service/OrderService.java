@@ -6,4 +6,6 @@ import com.ecomm.ecomm_ordering_service_application.dto.response.CreateOrderResp
 public interface OrderService {
 
     CreateOrderResponse createOrder(Long userId, String email, CreateOrderRequest createOrderRequest);
+
+    void updatePaymentStatus(String orderNumber, String paymentId, String status);
 }
