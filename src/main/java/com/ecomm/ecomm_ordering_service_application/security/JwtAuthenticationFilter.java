@@ -62,7 +62,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
         } catch (Exception e) {
             SecurityContextHolder.clearContext();
-            throw new ServletException("Invalid or expired JWT", e);
         }
 
         filterChain.doFilter(request, response);
