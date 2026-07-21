@@ -8,6 +8,8 @@ import com.ecomm.ecomm_ordering_service_application.dto.request.PaymentInitiateR
 import com.ecomm.ecomm_ordering_service_application.dto.request.PaymentStatusUpdateRequest;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CartResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.CreateOrderResponse;
+import com.ecomm.ecomm_ordering_service_application.dto.response.OrderItemResponse;
+import com.ecomm.ecomm_ordering_service_application.dto.response.OrderSummaryResponse;
 import com.ecomm.ecomm_ordering_service_application.dto.response.ShippingAddressResponse;
 import com.ecomm.ecomm_ordering_service_application.model.Order;
 import com.ecomm.ecomm_ordering_service_application.model.OrderAddress;
@@ -19,6 +21,8 @@ import com.ecomm.ecomm_ordering_service_application.respository.OrderRepo;
 import com.ecomm.ecomm_ordering_service_application.service.OrderService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -110,6 +114,8 @@ public class OrderServiceImpl implements OrderService {
                     savedOrder.getOrderNumber()
             );
             paymentUrl = paymentClient.initiatePayment(paymentRequest);
+            savedOrder.setPaymentUrl(paymentUrl);
+            orderRepo.save(savedOrder);
         } catch (Exception e) {
             log.warn("Payment initiation failed for order {}", savedOrder.getOrderNumber(), e);
         }
@@ -136,6 +142,90 @@ public class OrderServiceImpl implements OrderService {
         }
 
         orderRepo.save(order);
+    }
+
+    public Page<OrderSummaryResponse> getMyOrders(Long userId, Pageable pageable) {
+        return orderRepo.findByUserId(String.valueOf(userId), pageable).map(this::toSummary);
+    }
+
+    public Page<OrderSummaryResponse> getMyPendingOrders(Long userId, Pageable pageable) {
+        return orderRepo.findByUserIdAndOrderStatus(String.valueOf(userId), OrderStatus.PENDING, pageable)
+                .map(this::toSummary);
+    }
+
+    public OrderSummaryResponse getOrderDetail(Long userId, String orderNumber) {
+        Order order = getOwnedOrder(userId, orderNumber);
+        return toSummary(order);
+    }
+
+    public OrderSummaryResponse retryPayment(Long userId, String email, String orderNumber) {
+        Order order = getOwnedOrder(userId, orderNumber);
+
+        if (order.getOrderStatus() != OrderStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending orders can retry payment");
+        }
+
+        OrderAddress shippingAddress = order.getShippingOrderAddress();
+        PaymentInitiateRequest paymentRequest = new PaymentInitiateRequest(
+                order.getGrandTotal().longValue(),
+                shippingAddress.getFirstName() + " " + shippingAddress.getLastName(),
+                email,
+                shippingAddress.getPhoneNumber(),
+                order.getOrderNumber()
+        );
+
+        String paymentUrl;
+        try {
+            paymentUrl = paymentClient.initiatePayment(paymentRequest);
+        } catch (Exception e) {
+            log.warn("Payment retry failed for order {}", order.getOrderNumber(), e);
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Failed to generate payment link, please try again later");
+        }
+
+        order.setPaymentUrl(paymentUrl);
+        orderRepo.save(order);
+
+        return toSummary(order);
+    }
+
+    private Order getOwnedOrder(Long userId, String orderNumber) {
+        Order order = orderRepo.findByOrderNumber(orderNumber)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+
+        if (!order.getUserId().equals(String.valueOf(userId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found");
+        }
+
+        return order;
+    }
+
+    private OrderSummaryResponse toSummary(Order order) {
+        OrderSummaryResponse response = new OrderSummaryResponse();
+        response.setOrderNumber(order.getOrderNumber());
+        response.setOrderStatus(order.getOrderStatus());
+        response.setPaymentStatus(order.getPaymentStatus());
+        response.setPaymentUrl(order.getPaymentUrl());
+        response.setSubtotal(order.getSubtotal());
+        response.setDiscount(order.getDiscount());
+        response.setTax(order.getTax());
+        response.setShippingCharge(order.getShippingCharge());
+        response.setGrandTotal(order.getGrandTotal());
+        response.setCurrency(order.getCurrency());
+        response.setCreatedAt(order.getCreatedAt());
+        response.setOrderItems(order.getOrderItems() == null ? List.of() :
+                order.getOrderItems().stream().map(this::toItemResponse).toList());
+        return response;
+    }
+
+    private OrderItemResponse toItemResponse(OrderItem item) {
+        OrderItemResponse response = new OrderItemResponse();
+        response.setProductId(item.getProductId());
+        response.setProductName(item.getProductName());
+        response.setProductImageUrl(item.getProductImageUrl());
+        response.setUnitPrice(item.getUnitPrice());
+        response.setQuantity(item.getQuantity());
+        response.setTotalPrice(item.getTotalPrice());
+        return response;
     }
 
     private String generateOrderNumber() {

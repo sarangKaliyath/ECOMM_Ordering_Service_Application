@@ -19,4 +19,16 @@ public abstract class BaseModel {
 
     @Enumerated(EnumType.STRING)
     private Status status;
+
+    @PrePersist
+    protected void onCreate() {
+        Date now = new Date();
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        this.updatedAt = new Date();
+    }
 }

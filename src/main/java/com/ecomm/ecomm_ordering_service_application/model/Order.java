@@ -58,6 +58,9 @@ public class Order extends BaseModel{
     @Column(name="payment_id")
     private String paymentId;
 
+    @Column(name = "payment_url", length = 1000)
+    private String paymentUrl;
+
     @Enumerated(EnumType.STRING)
     private PaymentStatus paymentStatus;
 

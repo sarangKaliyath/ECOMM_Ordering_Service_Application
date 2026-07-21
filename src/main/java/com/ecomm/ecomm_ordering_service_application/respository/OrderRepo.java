@@ -1,6 +1,7 @@
 package com.ecomm.ecomm_ordering_service_application.respository;
 
 import com.ecomm.ecomm_ordering_service_application.model.Order;
+import com.ecomm.ecomm_ordering_service_application.model.OrderStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,5 +14,7 @@ public interface OrderRepo extends JpaRepository<Order, Long> {
 
     Optional<Order> findByOrderNumber(String orderNumber);
 
-    Page<Order> findByUserId(Long userId, Pageable pageable);
+    Page<Order> findByUserId(String userId, Pageable pageable);
+
+    Page<Order> findByUserIdAndOrderStatus(String userId, OrderStatus orderStatus, Pageable pageable);
 }
